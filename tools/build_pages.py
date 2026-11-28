@@ -27,7 +27,7 @@ CAT_NAME = {
 def read_config():
     txt = open(os.path.join(ROOT, "assets", "js", "config.js"), encoding="utf-8").read()
     get = lambda k: (re.search(k + r':\s*"([^"]*)"', txt) or [None, ""])[1]
-    return {k: get(k) for k in ("storeName", "shopee", "shopeeShopId", "tokopedia", "tiktok", "hoursText")}
+    return {k: get(k) for k in ("storeName", "shopee", "shopeeShopId", "tokopedia", "tiktok", "hoursText", "city")}
 
 
 def asset_version():
@@ -64,7 +64,7 @@ def icon_sprite():
     return '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' + "".join(syms) + "</svg>"
 
 
-def page(p, cfg, img_base, ver, related, sprite):
+def page(p, cfg, img_base, ver, related, sprite, see_also=()):
     name = p["name"]
     e = html.escape
     url = SITE_URL + "produk/" + p["u"] + ".html"
@@ -97,7 +97,7 @@ def page(p, cfg, img_base, ver, related, sprite):
     crumbs = {
         "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Beranda", "item": SITE_URL},
-            {"@type": "ListItem", "position": 2, "name": cat, "item": SITE_URL + "?kategori=" + p["cat"] + "#katalog"},
+            {"@type": "ListItem", "position": 2, "name": cat, "item": SITE_URL + "cari/kategori-" + p["cat"] + ".html"},
             {"@type": "ListItem", "position": 3, "name": name, "item": url},
         ]}
 
@@ -119,7 +119,7 @@ def page(p, cfg, img_base, ver, related, sprite):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(name)} | {e(cfg['storeName'])}</title>
+<title>{e(name)} | {e(cfg['storeName'])} {e(cfg['city'].split(',')[0])}</title>
 <meta name="description" content="{e(meta_desc[:300])}">
 <link rel="canonical" href="{e(url)}">
 <meta name="theme-color" content="#0a0820">
@@ -142,7 +142,7 @@ def page(p, cfg, img_base, ver, related, sprite):
 <a href="../#katalog" class="btn btn--line sp-back"><svg class="ico" aria-hidden="true"><use href="#i-left"/></svg> Semua produk</a>
 </div></header>
 <main class="container sp-main">
-<nav class="sp-crumbs" aria-label="Breadcrumb"><a href="../">Beranda</a> › <a href="../?kategori={p['cat']}#katalog">{e(cat)}</a> › <span>{e(name)}</span></nav>
+<nav class="sp-crumbs" aria-label="Breadcrumb"><a href="../">Beranda</a> › <a href="../cari/kategori-{p['cat']}.html">{e(cat)}</a> › <span>{e(name)}</span></nav>
 <article class="sp-card pd__inner">
 <div class="pd__gallery">{gallery}</div>
 <div class="pd__info">
@@ -160,6 +160,7 @@ def page(p, cfg, img_base, ver, related, sprite):
 <section class="pd__desc"><h2 class="sp-h">Deskripsi produk</h2><div>{e(p['desc'] or 'Hubungi kami untuk detail produk.')}</div></section>
 </div>
 </article>
+{f'<section class="sp-seealso"><h2 class="sp-h">Lihat juga</h2><nav class="kw-chips" aria-label="Lihat juga">' + "".join(f'<a class="kw-chip" href="../cari/{s}.html">{e(t)}</a>' for s, t in see_also) + '</nav></section>' if see_also else ''}
 {f'<section class="sp-related"><h2 class="sp-h2">Produk lain di {e(cat)}</h2><ul>{rel}</ul></section>' if rel else ''}
 </main>
 <footer class="footer sp-footer"><div class="container footer__bottom">
@@ -181,6 +182,11 @@ def main():
         p["u"] = p["id"] + "-" + slugify(p["name"])
     json.dump(data, open(path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 
+    import seo_pages
+    ctx = {"site": SITE_URL, "store": cfg["storeName"], "city": cfg["city"] or "Jember, Jawa Timur",
+           "hours": cfg["hoursText"], "img_base": data["imgBase"], "ver": ver, "sprite": sprite, "year": date.today().year}
+    kw_pages = seo_pages.write_all(ROOT, prods, CAT_NAME, ctx)
+
     out_dir = os.path.join(ROOT, "produk")
     os.makedirs(out_dir, exist_ok=True)
     by_cat = {}
@@ -191,14 +197,16 @@ def main():
         shared = [r for r in same if set(r["makes"]) & set(p["makes"])]
         related = (shared + [r for r in same if r not in shared])[:6]
         with open(os.path.join(out_dir, p["u"] + ".html"), "w", encoding="utf-8") as f:
-            f.write(page(p, cfg, data["imgBase"], ver, related, sprite))
+            f.write(page(p, cfg, data["imgBase"], ver, related, sprite, seo_pages.links_for_product(p, kw_pages)))
 
     today = data.get("updated") or date.today().isoformat()
     urls = [f"<url><loc>{SITE_URL}</loc><lastmod>{today}</lastmod><priority>1.0</priority></url>"]
+    urls.append(f"<url><loc>{SITE_URL}cari/</loc><lastmod>{today}</lastmod><priority>0.9</priority></url>")
+    urls += [f"<url><loc>{SITE_URL}cari/{s}.html</loc><lastmod>{today}</lastmod><priority>0.8</priority></url>" for s in kw_pages]
     urls += [f"<url><loc>{SITE_URL}produk/{quote(p['u'])}.html</loc><lastmod>{today}</lastmod></url>" for p in prods]
     with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(urls) + "\n</urlset>\n")
-    print(f"{len(prods)} halaman produk + sitemap.xml dibuat")
+    print(f"{len(prods)} halaman produk + {len(kw_pages) + 1} halaman kata kunci + sitemap.xml dibuat")
 
 
 if __name__ == "__main__":

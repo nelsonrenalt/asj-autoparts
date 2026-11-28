@@ -33,7 +33,7 @@ Website katalog resmi **ASJ Autoparts**, toko spare part mobil & truk dengan 1.2
 | **Status toko real-time** | Menampilkan *buka / tutup* sesuai jam operasional (WIB) |
 | **Mobile-first** | Nyaman dipakai di HP: tombol besar, filter geser, galeri bisa di-swipe |
 | **Ramah pengguna (HCI)** | Navigasi keyboard, kontras warna jelas, tombol *Back* berfungsi, link produk bisa dibagikan |
-| **SEO Google** | 1.248 halaman produk + `sitemap.xml` + data terstruktur (Product schema) agar mudah ditemukan di Google |
+| **SEO Google** | 1.248 halaman produk + 270-an halaman kata kunci (mis. *Kampas Rem Daimaru*, *Filter Oli Isuzu Panther*, *Spare Part Colt Diesel*) + `sitemap.xml` + data terstruktur (Product, ItemList, Breadcrumb) agar mudah ditemukan di Google |
 | **Ringan & gratis** | Website statis tanpa server, di-hosting gratis di GitHub Pages |
 
 ## Teknologi
@@ -54,11 +54,15 @@ asj-autoparts/
 │   └── img/                 Logo & ikon
 ├── data/products.json       Data produk (otomatis dari export Shopee)
 ├── produk/                  Halaman per produk untuk Google (otomatis)
+├── cari/                    Halaman kata kunci: jenis part, merek, kendaraan (otomatis)
 ├── sitemap.xml              Daftar halaman untuk Google (otomatis)
 └── tools/
     ├── build_products.py    Export Shopee → products.json
-    └── build_pages.py       products.json → halaman produk + sitemap
+    ├── build_pages.py       products.json → halaman produk + sitemap
+    └── seo_pages.py         Daftar jenis part & kendaraan untuk halaman kata kunci
 ```
+
+Halaman `cari/` dibuat otomatis untuk setiap kata kunci yang punya minimal 3 produk. Untuk menambah jenis part atau kendaraan baru, tambahkan nama dan polanya di `PART_TYPES` atau `VEHICLES` pada `tools/seo_pages.py`, lalu jalankan `python tools/build_pages.py`.
 
 ## Memperbarui produk
 
