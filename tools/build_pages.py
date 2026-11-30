@@ -200,12 +200,22 @@ def main():
             f.write(page(p, cfg, data["imgBase"], ver, related, sprite, seo_pages.links_for_product(p, kw_pages)))
 
     today = data.get("updated") or date.today().isoformat()
-    urls = [f"<url><loc>{SITE_URL}</loc><lastmod>{today}</lastmod><priority>1.0</priority></url>"]
-    urls.append(f"<url><loc>{SITE_URL}cari/</loc><lastmod>{today}</lastmod><priority>0.9</priority></url>")
-    urls += [f"<url><loc>{SITE_URL}cari/{s}.html</loc><lastmod>{today}</lastmod><priority>0.8</priority></url>" for s in kw_pages]
-    urls += [f"<url><loc>{SITE_URL}produk/{quote(p['u'])}.html</loc><lastmod>{today}</lastmod></url>" for p in prods]
+    halaman = [f"<url><loc>{SITE_URL}</loc><lastmod>{today}</lastmod><priority>1.0</priority></url>"]
+    halaman.append(f"<url><loc>{SITE_URL}cari/</loc><lastmod>{today}</lastmod><priority>0.9</priority></url>")
+    halaman += [f"<url><loc>{SITE_URL}cari/{s}.html</loc><lastmod>{today}</lastmod><priority>0.8</priority></url>" for s in kw_pages]
+    produk = [f"<url><loc>{SITE_URL}produk/{quote(p['u'])}.html</loc><lastmod>{today}</lastmod></url>" for p in prods]
+
+    # Dipecah: sitemap-halaman.xml (beranda + kata kunci), sitemap-produk.xml,
+    # dan sitemap.xml sebagai indeks yang menunjuk ke keduanya.
+    urlset = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{}\n</urlset>\n'
+    for name, urls in (("sitemap-halaman.xml", halaman), ("sitemap-produk.xml", produk)):
+        with open(os.path.join(ROOT, name), "w", encoding="utf-8") as f:
+            f.write(urlset.format("\n".join(urls)))
     with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8") as f:
-        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(urls) + "\n</urlset>\n")
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                + "\n".join(f"<sitemap><loc>{SITE_URL}{n}</loc><lastmod>{today}</lastmod></sitemap>" for n in ("sitemap-halaman.xml", "sitemap-produk.xml"))
+                + "\n</sitemapindex>\n")
+    urls = halaman + produk
     print(f"{len(prods)} halaman produk + {len(kw_pages) + 1} halaman kata kunci + sitemap.xml dibuat")
 
 
