@@ -165,7 +165,7 @@ def _intro(pg, store, city):
     lo, hi = min(p["min"] for p in items), max(p["max"] for p in items)
     in_stock = sum(1 for p in items if p["stock"] > 0)
     brands = sorted({p["brand"] for p in items if p["brand"].lower() not in SKIP_BRANDS},
-                    key=lambda b: -sum(1 for p in items if p["brand"] == b))
+                    key=lambda b: (-sum(1 for p in items if p["brand"] == b), b.lower()))
     vehicles = [v for v, rx in VEHICLES if any(_matches(rx, p["name"]) for p in items)]
     makes = sorted({m for p in items for m in p["makes"]}, key=lambda m: -sum(1 for p in items if m in p["makes"]))
     t = pg["title"]
